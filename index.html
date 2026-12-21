@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Családi pénz</title>
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Pénz">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="ikon-180.png">
+<link rel="icon" href="ikon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="stilus.css">
+</head>
+<body>
+<header id="fejlec" hidden>
+  <div class="cim"><span class="jel"><svg viewBox="0 0 24 24"><path d="M12 3v18M16.5 7.5C15.6 6.6 14 6 12 6c-2.5 0-4 1.2-4 3s1.5 2.6 4 3 4 1.2 4 3-1.5 3-4 3c-2 0-3.6-.6-4.5-1.5"/></svg></span>Családi pénz</div>
+  <div class="ki"><span id="nevem"></span> <button id="kilep" class="halvany">Kilépés</button></div>
+</header>
+
+<main id="tartalom">
+  <div class="betolt">Betöltés…</div>
+</main>
+
+<nav id="lapok" hidden>
+  <button data-lap="fo" class="aktiv"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg>Főoldal</button>
+  <button data-lap="tetelek"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>Tételek</button>
+  <button data-lap="busz"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="14" rx="3"/><path d="M4 11h16M8 21v-4M16 21v-4M8 14h.01M16 14h.01"/></svg>Busz</button>
+  <button data-lap="import"><svg viewBox="0 0 24 24"><path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18"/></svg>Bank</button>
+  <button data-lap="tobb"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Több</button>
+</nav>
+
+<dialog id="ablak"><form method="dialog" id="ablak-tartalom"></form></dialog>
+<div id="uzenet" hidden></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

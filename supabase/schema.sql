@@ -1,0 +1,110 @@
+-- Családi pénzkövető – adatbázis (Supabase / Postgres)
+-- Szerepek: 'csalad' = mindent lát; 'sofor' = csak a saját busz-bevételét; 'var' = még nincs jóváhagyva.
+-- Az első regisztráló automatikusan 'csalad' (admin), a többieket a család hagyja jóvá az appban.
+
+-- ---------- profilok ----------
+create table if not exists public.profilok (
+  id uuid primary key references auth.users(id) on delete cascade,
+  nev text not null default '',
+  email text,
+  szerep text not null default 'var' check (szerep in ('csalad','sofor','var')),
+  letrehozva timestamptz not null default now()
+);
+alter table public.profilok enable row level security;
+
+create or replace function public.szerepem() returns text
+language sql stable security definer set search_path = public as $$
+  select szerep from public.profilok where id = auth.uid()
+$$;
+
+create or replace function public.uj_felhasznalo() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.profilok (id, nev, email, szerep)
+  values (
+    new.id,
+    coalesce(new.raw_user_meta_data->>'nev', split_part(new.email, '@', 1)),
+    new.email,
+    case when exists (select 1 from public.profilok where szerep = 'csalad') then 'var' else 'csalad' end
+  );
+  return new;
+end $$;
+
+drop trigger if exists uj_felhasznalo on auth.users;
+create trigger uj_felhasznalo after insert on auth.users
+  for each row execute function public.uj_felhasznalo();
+
+drop policy if exists profil_olvas on public.profilok;
+create policy profil_olvas on public.profilok for select
+  using (id = auth.uid() or public.szerepem() = 'csalad');
+drop policy if exists profil_modosit on public.profilok;
+create policy profil_modosit on public.profilok for update
+  using (public.szerepem() = 'csalad') with check (public.szerepem() = 'csalad');
+
+-- ---------- tételek (minden pénzmozgás: fiók, kártya, bank) ----------
+create table if not exists public.tetelek (
+  id bigint generated always as identity primary key,
+  datum date not null default current_date,
+  irany text not null check (irany in ('be','ki')),
+  osszeg numeric(12,2) not null check (osszeg > 0),
+  penznem text not null default 'RON',
+  forras text not null default 'fiok' check (forras in ('fiok','kartya','bank')),
+  ceg text not null default 'csalad' check (ceg in ('csalad','sajat_ceg','busz')),
+  kategoria text not null default 'egyéb',
+  megjegyzes text not null default '',
+  szemely text,              -- Anya / Apa / Tomi: ki vette ki / tette be
+  bank text,                 -- 'bt' / 'revolut' importnál
+  import_kulcs text unique,  -- duplikált import ellen
+  ki uuid default auth.uid() references public.profilok(id),
+  letrehozva timestamptz not null default now()
+);
+alter table public.tetelek enable row level security;
+drop policy if exists tetel_csalad on public.tetelek;
+create policy tetel_csalad on public.tetelek for all
+  using (public.szerepem() = 'csalad') with check (public.szerepem() = 'csalad');
+
+-- ---------- fiók megszámolások ----------
+create table if not exists public.szamolasok (
+  id bigint generated always as identity primary key,
+  ido timestamptz not null default now(),
+  szamolt numeric(12,2) not null,
+  vart numeric(12,2) not null,
+  megjegyzes text not null default '',
+  ki uuid default auth.uid() references public.profilok(id)
+);
+alter table public.szamolasok enable row level security;
+drop policy if exists szamolas_csalad on public.szamolasok;
+create policy szamolas_csalad on public.szamolasok for all
+  using (public.szerepem() = 'csalad') with check (public.szerepem() = 'csalad');
+
+-- ---------- busz napi bevétel (a sofőrök írják) ----------
+create table if not exists public.busz_bevetel (
+  id bigint generated always as identity primary key,
+  datum date not null default current_date,
+  osszeg numeric(12,2) not null check (osszeg >= 0),
+  busz text not null default '',
+  megjegyzes text not null default '',
+  atveve boolean not null default false,   -- a család átvette-e a pénzt
+  sofor uuid not null default auth.uid() references public.profilok(id),
+  letrehozva timestamptz not null default now()
+);
+alter table public.busz_bevetel enable row level security;
+drop policy if exists busz_olvas on public.busz_bevetel;
+create policy busz_olvas on public.busz_bevetel for select
+  using (sofor = auth.uid() or public.szerepem() = 'csalad');
+drop policy if exists busz_ir on public.busz_bevetel;
+create policy busz_ir on public.busz_bevetel for insert
+  with check (sofor = auth.uid() and public.szerepem() in ('sofor','csalad'));
+drop policy if exists busz_modosit on public.busz_bevetel;
+create policy busz_modosit on public.busz_bevetel for update
+  using (public.szerepem() = 'csalad' or (sofor = auth.uid() and datum = current_date and not atveve))
+  with check (public.szerepem() = 'csalad' or (sofor = auth.uid() and datum = current_date and not atveve));
+drop policy if exists busz_torol on public.busz_bevetel;
+create policy busz_torol on public.busz_bevetel for delete
+  using (public.szerepem() = 'csalad' or (sofor = auth.uid() and datum = current_date and not atveve));
+
+grant select, insert, update, delete on public.profilok, public.tetelek, public.szamolasok, public.busz_bevetel to authenticated;
+revoke all on public.profilok, public.tetelek, public.szamolasok, public.busz_bevetel from anon;
+
+-- migráció (meglévő adatbázishoz):
+alter table public.tetelek add column if not exists szemely text;
