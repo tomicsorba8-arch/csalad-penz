@@ -373,8 +373,8 @@ function tetelAblak(t = null) {
     </div>
   `, async (f, gomb) => {
     if (gomb === 'torol') {
-      if (!confirm('Biztosan törlöd ezt a tételt?')) return false
-      const { error } = await sb.from('tetelek').delete().eq('id', t.id)
+      if (!confirm('Biztosan törlöd? A törlés látszani fog a Több fülön (ki és mikor törölte).')) return false
+      const { error } = await sb.rpc('tetel_torles', { p_id: t.id })
       if (hibas(error)) return false
       uzen('Törölve'); return rajzol()
     }
@@ -570,8 +570,8 @@ function irodaAblak(t = null) {
     </div>
   `, async (f, gomb) => {
     if (gomb === 'torol') {
-      if (!confirm('Biztosan törlöd ezt a bevételt?')) return false
-      const { error } = await sb.from('tetelek').delete().eq('id', t.id)
+      if (!confirm('Biztosan törlöd? A törlés látszani fog a Több fülön (ki és mikor törölte).')) return false
+      const { error } = await sb.rpc('tetel_torles', { p_id: t.id })
       if (hibas(error)) return false
       uzen('Törölve'); return rajzol()
     }
@@ -691,6 +691,10 @@ async function tobbOldal() {
     </ul></div>
     <p class="cimke">A sofőrök a saját telefonjukon regisztrálnak ugyanezen a címen, aztán itt állítsd őket <b>Sofőr</b>-re. Ők csak a saját napi bevételüket látják.</p>
 
+    <h2>Törölt tételek</h2>
+    <div class="kartya" id="toroltek"><div class="ures">Betöltés…</div></div>
+    <p class="cimke">Ami innen látszik, azt valaki kitörölte. Ezeket nem lehet törölni.</p>
+
     <h2>Adatmentés</h2>
     <button class="gomb" id="export">Összes tétel letöltése (CSV, Excelhez)</button>
 
@@ -703,6 +707,7 @@ async function tobbOldal() {
     const { error } = await sb.from('profilok').update({ szerep: s.value }).eq('id', s.dataset.szerep)
     if (!hibas(error)) uzen('Mentve ✓')
   })
+  toroltekBetolt()
   $('#export').onclick = async () => {
     const { data, error } = await sb.from('tetelek').select('*').order('datum')
     if (hibas(error)) return
@@ -713,6 +718,22 @@ async function tobbOldal() {
     const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `csaladi-penz-${ma()}.csv` })
     a.click()
   }
+}
+
+async function toroltekBetolt() {
+  const { data, error } = await sb.from('torolt_tetelek').select('*').order('torolve', { ascending: false }).limit(200)
+  const hely = $('#toroltek'); if (!hely) return
+  if (error) { hely.innerHTML = '<div class="ures">Nem sikerült betölteni.</div>'; return }
+  if (!data?.length) { hely.innerHTML = '<div class="ures">Még semmit nem töröltek.</div>'; return }
+  const ido = d => new Date(d).toLocaleString('hu-HU', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+  hely.innerHTML = `<ul class="lista">${data.map(x => {
+    const t = x.adat || {}
+    const mit = t.forras === 'fiok' ? (t.irany === 'ki' ? 'kivett a fiókból' : 'betett a fiókba') : (t.irany === 'ki' ? 'kiadás' : 'bevétel')
+    const kie = t.szemely ? esc(t.szemely) + ' ' : ''
+    return `<li><div class="bal"><div class="fo-szoveg">${esc(x.torolte_nev || '?')} törölte</div>
+      <div class="cimke">${kie}${mit}: ${esc(t.megjegyzes || t.kategoria || '')} · ${t.datum ? datumSzoveg(t.datum) : ''}<br>Törölve: ${ido(x.torolve)}</div></div>
+      <div class="jobb" style="text-decoration:line-through">${t.irany === 'ki' ? '−' : '+'}${penz(t.osszeg, t.penznem)}</div></li>`
+  }).join('')}</ul>`
 }
 
 indul()
