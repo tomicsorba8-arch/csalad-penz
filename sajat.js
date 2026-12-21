@@ -41,6 +41,10 @@ export async function sajatOldal(ctx) {
     : osztondijak.length ? 'Nincs több beállított ösztöndíj' : 'Az ösztöndíj még nincs beállítva'
 
   $('#tartalom').innerHTML = `
+    <div class="kartya" style="text-align:center">
+      <div class="cimke">Összesen</div>
+      <div class="nagy">${penz((mind + dolgozott) / 100)}</div>
+    </div>
     <div class="kartya hero">
       <div class="cimke">Mind</div>
       <div class="nagy">${penz(mind / 100)}</div>
