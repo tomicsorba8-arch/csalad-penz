@@ -46,6 +46,15 @@ const szemelyFix = () => alapSzemely()
   ? `<label>Ki?</label><input type="hidden" name="szemely" value="${esc(alapSzemely())}"><div class="cimke" style="font-size:15px;color:var(--ink)"><b>${esc(alapSzemely())}</b> (a fiókod)</div>`
   : szemelyValaszto('')
 
+// kétkoppintásos megerősítés (a natív confirm() némely telefonos böngészőben nem jelenik meg)
+function biztos(gomb, kerdes = 'Biztos? Koppints újra') {
+  if (gomb.dataset.biztos) { delete gomb.dataset.biztos; return true }
+  const eredeti = gomb.textContent
+  gomb.dataset.biztos = '1'; gomb.textContent = kerdes
+  setTimeout(() => { if (gomb.dataset.biztos) { delete gomb.dataset.biztos; gomb.textContent = eredeti } }, 4000)
+  return false
+}
+
 // --- ablak (dialog) ---
 function ablak(html, kuldes) {
   const d = $('#ablak'), f = $('#ablak-tartalom')
@@ -56,7 +65,7 @@ function ablak(html, kuldes) {
     finally { if (gomb) gomb.disabled = false }
   }
   f.querySelector('[data-megse]')?.addEventListener('click', () => d.close())
-  f.querySelector('[data-torles]')?.addEventListener('click', e => futtat(e.currentTarget, 'torol'))
+  f.querySelector('[data-torles]')?.addEventListener('click', e => { if (biztos(e.currentTarget, 'Biztos törlöd? Koppints újra')) futtat(e.currentTarget, 'torol') })
   f.onsubmit = async e => {
     e.preventDefault()
     await futtat(e.submitter, e.submitter?.value || 'ok')
@@ -373,7 +382,6 @@ function tetelAblak(t = null) {
     </div>
   `, async (f, gomb) => {
     if (gomb === 'torol') {
-      if (!confirm('Biztosan törlöd? A törlés látszani fog a Több fülön (ki és mikor törölte).')) return false
       const { error } = await sb.rpc('tetel_torles', { p_id: t.id })
       if (hibas(error)) return false
       uzen('Törölve'); return rajzol()
@@ -455,7 +463,7 @@ async function buszOldal() {
   })
   $('#tartalom').querySelectorAll('[data-atvesz]').forEach(b => b.onclick = async () => {
     const t = data.find(x => x.id == b.dataset.atvesz)
-    if (!confirm(`Átvetted ${profilok[t.sofor]?.nev || 'a sofőr'} ${penz(t.osszeg)} bevételét? Bekerül a fiókba.`)) return
+    if (!biztos(b, 'Biztos? Koppints újra')) return
     b.disabled = true
     const { error } = await sb.from('busz_bevetel').update({ atveve: true }).eq('id', t.id)
     if (hibas(error)) return
@@ -507,7 +515,7 @@ async function soforNezet() {
     uzen('Elküldve ✓'); soforNezet()
   }
   $('#tartalom').querySelectorAll('[data-torol]').forEach(b => b.onclick = async () => {
-    if (!confirm('Törlöd ezt a beírást?')) return
+    if (!biztos(b)) return
     const { error } = await sb.from('busz_bevetel').delete().eq('id', b.dataset.torol)
     if (!hibas(error)) { uzen('Törölve'); soforNezet() }
   })
@@ -570,7 +578,6 @@ function irodaAblak(t = null) {
     </div>
   `, async (f, gomb) => {
     if (gomb === 'torol') {
-      if (!confirm('Biztosan törlöd? A törlés látszani fog a Több fülön (ki és mikor törölte).')) return false
       const { error } = await sb.rpc('tetel_torles', { p_id: t.id })
       if (hibas(error)) return false
       uzen('Törölve'); return rajzol()
