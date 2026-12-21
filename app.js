@@ -55,33 +55,55 @@ function biztos(gomb, kerdes = 'Biztos? Koppints újra') {
   return false
 }
 
-// balra húzás a tételen → előjön a piros Törlés gomb (a törlés naplózva van)
+// balra húzás a tételen → a sor követi az ujjat, előjön a piros Törlés gomb (a törlés naplózva van)
+const NYITVA = -96
 function huzhatoLista() {
-  $('#tartalom').querySelectorAll('li[data-id]').forEach(li => {
+  const sorok = [...$('#tartalom').querySelectorAll('li[data-id]')]
+  const beallit = (li, x) => { li.style.setProperty('--x', x + 'px'); li.classList.toggle('huzva', x === NYITVA) }
+  sorok.forEach(li => {
     const gomb = Object.assign(document.createElement('button'), { type: 'button', className: 'huz-torol', textContent: 'Törlés' })
     li.append(gomb)
-    let x0 = null, y0 = 0, huzott = false
-    li.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY; huzott = false })
+    let x0 = null, y0 = 0, kezdo = 0, x = 0, huz = false, mozgott = false
+    li.addEventListener('pointerdown', e => {
+      if (e.target === gomb) return
+      x0 = e.clientX; y0 = e.clientY; kezdo = li.classList.contains('huzva') ? NYITVA : 0; x = kezdo; huz = mozgott = false
+    })
     li.addEventListener('pointermove', e => {
       if (x0 === null) return
       const dx = e.clientX - x0, dy = e.clientY - y0
-      if (Math.abs(dx) < 30 || Math.abs(dx) < Math.abs(dy)) return
-      huzott = true; x0 = null
-      $('#tartalom').querySelectorAll('li.huzva').forEach(x => x.classList.remove('huzva'))
-      if (dx < 0) li.classList.add('huzva')
+      if (!huz) {
+        if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) { x0 = null; return }   // görgetés
+        if (Math.abs(dx) < 8) return
+        huz = mozgott = true; li.classList.add('huzas'); li.setPointerCapture(e.pointerId)
+        sorok.forEach(o => o !== li && beallit(o, 0))
+      }
+      x = Math.min(0, kezdo + dx)
+      if (x < NYITVA) x = NYITVA + (x - NYITVA) * .25   // a végén gumiszerűen fékez
+      li.style.setProperty('--x', x + 'px')
     })
-    li.addEventListener('pointerup', () => { x0 = null })
-    li.addEventListener('pointercancel', () => { x0 = null })
+    const vege = () => {
+      if (x0 === null) return
+      x0 = null
+      if (!huz) return
+      li.classList.remove('huzas')
+      beallit(li, x < NYITVA / 2 ? NYITVA : 0)
+    }
+    li.addEventListener('pointerup', vege)
+    li.addEventListener('pointercancel', vege)
     // húzás vagy nyitott Törlés gomb után a koppintás ne nyissa meg a szerkesztőt
     li.addEventListener('click', e => {
       if (e.target === gomb) return
-      if (huzott || li.classList.contains('huzva')) { e.stopImmediatePropagation(); if (!huzott) li.classList.remove('huzva'); huzott = false }
+      if (mozgott || li.classList.contains('huzva')) { e.stopImmediatePropagation(); if (!mozgott) beallit(li, 0); mozgott = false }
     }, true)
     gomb.onclick = async e => {
       e.stopPropagation(); gomb.disabled = true
       const { error } = await sb.rpc('tetel_torles', { p_id: Number(li.dataset.id) })
-      if (hibas(error)) { gomb.disabled = false; return }
-      uzen('Törölve'); rajzol()
+      if (hibas(error)) { gomb.disabled = false; beallit(li, 0); return }
+      uzen('Törölve')
+      // a sor kicsúszik, majd összecsukódik
+      li.style.height = li.offsetHeight + 'px'; li.offsetHeight
+      li.classList.add('eltunik')
+      setTimeout(rajzol, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 340)
     }
   })
 }

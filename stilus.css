@@ -126,7 +126,16 @@ input[type=file] { padding: 9px; color: var(--dim); font-size: 14px; }
 input[type=file]::file-selector-button { margin-right: 12px; border: 0; border-radius: 8px; padding: 8px 14px; font-weight: 700; color: #fff; background: var(--ink); cursor: pointer; }
 
 /* ---------- balra húzás: törlés ---------- */
-.lista li[data-id] { position: relative; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.lista li[data-id] .huz-torol { display: none; flex: none; align-self: stretch; border: 0; border-radius: 10px; padding: 0 16px; background: #c81e1e; color: #fff; font: inherit; font-size: 13px; font-weight: 700; }
-.lista li[data-id].huzva .huz-torol { display: block; }
-.lista li[data-id] .bal { flex: 1; min-width: 0; }
+.lista li[data-id] { --x: 0px; position: relative; overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  padding-right: calc(0px - var(--x));   /* a sor összébb húzódik, így a név látható marad */
+  transition: padding-right .32s cubic-bezier(.22,1,.36,1), height .26s cubic-bezier(.22,1,.36,1) .08s, padding .26s cubic-bezier(.22,1,.36,1) .08s, border-width .26s ease .08s; }
+.lista li[data-id] > .bal, .lista li[data-id] > .jobb { transition: opacity .2s ease; }
+.lista li[data-id] > .bal { flex: 1; min-width: 0; }
+.lista li[data-id] .cimke { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lista li[data-id] .huz-torol { position: absolute; right: 0; top: 8px; bottom: 8px; width: 84px; border: 0; border-radius: 12px; background: #c81e1e; color: #fff; font: inherit; font-size: 13px; font-weight: 700;
+  transform: translate3d(calc(96px + var(--x)), 0, 0); visibility: hidden; transition: transform .32s cubic-bezier(.22,1,.36,1), visibility 0s .32s, opacity .2s ease; }
+.lista li[data-id].huzva .huz-torol, .lista li[data-id].huzas .huz-torol { visibility: visible; transition: transform .32s cubic-bezier(.22,1,.36,1), visibility 0s, opacity .2s ease; }
+.lista li[data-id].huzas, .lista li[data-id].huzas .huz-torol { transition: none; }
+.lista li[data-id].eltunik { height: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; border-bottom-width: 0; pointer-events: none; }
+.lista li[data-id].eltunik > * { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .lista li[data-id], .lista li[data-id] > * { transition: none !important; } }
