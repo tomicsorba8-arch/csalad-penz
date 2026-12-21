@@ -3,6 +3,7 @@
 // Adat: Supabase (Postgres + belépés). A publikus kulcs nyugodtan lehet itt, a táblákat RLS védi.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { csvBeolvas } from './csv.js'
+import { sajatOldal } from './sajat.js'
 
 const sb = createClient('https://grvpdudomkdqbsourhfs.supabase.co', 'sb_publishable_pnW4EQBYLqQn9OysVCPllQ_zMxNPGhn')
 
@@ -57,7 +58,7 @@ function biztos(gomb, kerdes = 'Biztos? Koppints újra') {
 
 // balra húzás a tételen → a sor követi az ujjat, előjön a piros Törlés gomb (a törlés naplózva van)
 const NYITVA = -96
-function huzhatoLista() {
+function huzhatoLista(torol = id => sb.rpc('tetel_torles', { p_id: id })) {
   const sorok = [...$('#tartalom').querySelectorAll('li[data-id]')]
   const beallit = (li, x) => { li.style.setProperty('--x', x + 'px'); li.classList.toggle('huzva', x === NYITVA) }
   sorok.forEach(li => {
@@ -97,7 +98,7 @@ function huzhatoLista() {
     }, true)
     gomb.onclick = async e => {
       e.stopPropagation(); gomb.disabled = true
-      const { error } = await sb.rpc('tetel_torles', { p_id: Number(li.dataset.id) })
+      const { error } = await torol(Number(li.dataset.id))
       if (hibas(error)) { gomb.disabled = false; beallit(li, 0); return }
       uzen('Törölve')
       // a sor kicsúszik, majd összecsukódik
@@ -194,6 +195,7 @@ async function indul() {
     const { data: p } = await sb.from('profilok').select('*')
     profilok = Object.fromEntries((p || []).map(x => [x.id, x]))
     $('#lapok').hidden = false
+    $('#lapok [data-lap="sajat"]').hidden = alapSzemely() !== 'Tomi'   // az adatot az RLS is védi: mindenki csak a sajátját látja
     rajzol()
   } else if (en.szerep === 'sofor') {
     $('#lapok').hidden = true
@@ -207,6 +209,7 @@ async function indul() {
   }
 }
 
+$('#ablak').addEventListener('close', () => document.body.append($('#uzenet')))
 $('#kilep').onclick = async () => { await sb.auth.signOut(); location.reload() }
 sb.auth.onAuthStateChange((esemeny) => { if (esemeny === 'SIGNED_IN' && !en) indul() })
 
@@ -217,10 +220,13 @@ $('#lapok').addEventListener('click', e => {
   rajzol()
 })
 
+// a saját (privát) oldal ezeket a segédeket kapja meg
+const ctx = { sb, $, esc, penz, datumSzoveg, honapNev, ma, szam, uzen, hibas, ablak, rajzol, huzhatoLista }
+
 function rajzol() {
   window.scrollTo(0, 0)
   $('#tartalom').innerHTML = '<div class="betolt">Betöltés…</div>'
-  ;({ fo: foOldal, tetelek: tetelekOldal, busz: buszOldal, iroda: irodaOldal, import: importOldal, tobb: tobbOldal })[lap]()
+  ;({ sajat: () => sajatOldal(ctx), fo: foOldal, tetelek: tetelekOldal, busz: buszOldal, iroda: irodaOldal, import: importOldal, tobb: tobbOldal })[lap]()
 }
 
 // =====================================================================
