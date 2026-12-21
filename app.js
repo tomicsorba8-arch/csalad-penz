@@ -28,7 +28,7 @@ let profilok = {}      // id -> profil (csak a család látja mindet)
 let lap = 'fo'
 
 function uzen(szoveg, hiba = false) {
-  const u = $('#uzenet'); u.textContent = szoveg; u.className = hiba ? 'hiba' : ''; u.hidden = false
+  const u = $('#uzenet'), d = $('#ablak'); (d?.open ? d : document.body).append(u); u.textContent = szoveg; u.className = hiba ? 'hiba' : ''; u.hidden = false
   clearTimeout(uzen.t); uzen.t = setTimeout(() => (u.hidden = true), hiba ? 5000 : 2200)
 }
 function hibas(error) { if (error) { console.error(error); uzen(error.message || 'Hiba történt', true); return true } return false }
@@ -53,6 +53,37 @@ function biztos(gomb, kerdes = 'Biztos? Koppints újra') {
   gomb.dataset.biztos = '1'; gomb.textContent = kerdes
   setTimeout(() => { if (gomb.dataset.biztos) { delete gomb.dataset.biztos; gomb.textContent = eredeti } }, 4000)
   return false
+}
+
+// balra húzás a tételen → előjön a piros Törlés gomb (a törlés naplózva van)
+function huzhatoLista() {
+  $('#tartalom').querySelectorAll('li[data-id]').forEach(li => {
+    const gomb = Object.assign(document.createElement('button'), { type: 'button', className: 'huz-torol', textContent: 'Törlés' })
+    li.append(gomb)
+    let x0 = null, y0 = 0, huzott = false
+    li.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY; huzott = false })
+    li.addEventListener('pointermove', e => {
+      if (x0 === null) return
+      const dx = e.clientX - x0, dy = e.clientY - y0
+      if (Math.abs(dx) < 30 || Math.abs(dx) < Math.abs(dy)) return
+      huzott = true; x0 = null
+      $('#tartalom').querySelectorAll('li.huzva').forEach(x => x.classList.remove('huzva'))
+      if (dx < 0) li.classList.add('huzva')
+    })
+    li.addEventListener('pointerup', () => { x0 = null })
+    li.addEventListener('pointercancel', () => { x0 = null })
+    // húzás vagy nyitott Törlés gomb után a koppintás ne nyissa meg a szerkesztőt
+    li.addEventListener('click', e => {
+      if (e.target === gomb) return
+      if (huzott || li.classList.contains('huzva')) { e.stopImmediatePropagation(); if (!huzott) li.classList.remove('huzva'); huzott = false }
+    }, true)
+    gomb.onclick = async e => {
+      e.stopPropagation(); gomb.disabled = true
+      const { error } = await sb.rpc('tetel_torles', { p_id: Number(li.dataset.id) })
+      if (hibas(error)) { gomb.disabled = false; return }
+      uzen('Törölve'); rajzol()
+    }
+  })
 }
 
 // --- ablak (dialog) ---
@@ -351,6 +382,7 @@ async function tetelekOldal() {
   for (const k of ['honap', 'irany', 'forras', 'ceg']) $('#sz-' + k).onchange = e => { szuro[k] = e.target.value; rajzol() }
   $('#uj-tetel').onclick = () => tetelAblak()
   $('#tartalom').querySelectorAll('li[data-id]').forEach(li => li.onclick = () => tetelAblak(data.find(t => t.id == li.dataset.id)))
+  huzhatoLista()
 }
 
 function tetelAblak(t = null) {
@@ -553,6 +585,7 @@ async function irodaOldal() {
   $('#ih').onchange = e => { irodaHonap = e.target.value; rajzol() }
   $('#uj-iroda').onclick = () => irodaAblak()
   $('#tartalom').querySelectorAll('li[data-id]').forEach(li => li.onclick = () => irodaAblak(data.find(t => t.id == li.dataset.id)))
+  huzhatoLista()
 }
 
 function irodaAblak(t = null) {
