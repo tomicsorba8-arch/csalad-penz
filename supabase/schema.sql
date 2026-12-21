@@ -85,6 +85,7 @@ create table if not exists public.busz_bevetel (
   busz text not null default '',
   megjegyzes text not null default '',
   atveve boolean not null default false,   -- a család átvette-e a pénzt
+  tipus text not null default 'napi' check (tipus in ('napi','kirandulas','abonament')),  -- napi járat / kirándulás / abonament
   sofor uuid not null default auth.uid() references public.profilok(id),
   letrehozva timestamptz not null default now()
 );
@@ -108,3 +109,4 @@ revoke all on public.profilok, public.tetelek, public.szamolasok, public.busz_be
 
 -- migráció (meglévő adatbázishoz):
 alter table public.tetelek add column if not exists szemely text;
+alter table public.busz_bevetel add column if not exists tipus text not null default 'napi' check (tipus in ('napi','kirandulas','abonament'));

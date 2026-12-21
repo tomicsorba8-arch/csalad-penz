@@ -4,12 +4,12 @@ Telefonra telepíthető web-app a család pénzmozgásaihoz: a készpénzes fió
 
 ## Szerepek
 - **Család** (3 saját telefon): mindent lát. Az **első regisztráló automatikusan Család** lesz (admin), a többieket ő hagyja jóvá a *Több* lapon.
-- **Sofőr** (2 busztelefon): csak a saját napi bevételét írja be és látja.
+- **Sofőr** (2 busztelefon): csak a saját napi bevételét írja be és látja; a **Költségek** mezőbe írja, mire költött (pl. tankolás, parkolás).
 - **Nincs belépés**: friss regisztráció, amíg jóvá nem hagyják.
 
 ## Mit tud
-- **Főoldal:** mennyinek kellene a fiókban lennie, *− Kivettem* / *+ Betettem* gomb (kivételnél kötelező, hogy mire), *Megszámoltam a fiókot* → kimutatja a hiányt vagy a többletet, és onnan számol tovább. Havi bejött/kiment, mire ment el a legtöbb.
-- **Tételek:** minden mozgás havi bontásban, szűrők (forrás, kié: család / saját cég / busz cég), szerkesztés, törlés.
+- **Főoldal:** mennyinek kellene a fiókban lennie, *− Kivettem* / *+ Betettem* gomb (kivételnél kötelező, hogy mire; a kivett pénz mindig a családé, betételnél választható: iroda / család / busz cég), *Megszámoltam a fiókot* → kimutatja a hiányt vagy a többletet, és onnan számol tovább. Havi bejött/kiment, mire ment el a legtöbb.
+- **Tételek:** minden mozgás havi bontásban, szűrők (forrás, kié: család / iroda / busz cég), szerkesztés, törlés.
 - **Busz:** a sofőrök beírásai, sofőrönkénti összeg, *Átvettem* gomb → a pénz bekerül a fiókba a Busz cég nevére.
 - **Bank:** Banca Transilvania és Revolut CSV import, az oszlopokat magától felismeri, a kategóriát tippeli (Kaufland → élelmiszer, OMV → üzemanyag…), a saját számlák közti átutalásokat kipipálatlanul hagyja, és duplán nem visz be semmit. **14 naponta figyelmeztet**, hogy ideje feltölteni.
 - **Több:** felhasználók jóváhagyása, minden tétel letöltése CSV-ben (Excelhez).
