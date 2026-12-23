@@ -5,6 +5,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { csvBeolvas } from './csv.js'
 import { sajatOldal } from './sajat.js?v=9'
 import { inkasszoKartya, inkasszoMutat } from './inkasszo.js?v=3'
+import { cegekOldal } from './irodacegek.js?v=1'
 
 const sb = createClient('https://grvpdudomkdqbsourhfs.supabase.co', 'sb_publishable_pnW4EQBYLqQn9OysVCPllQ_zMxNPGhn')
 
@@ -646,7 +647,10 @@ async function inkasszoNezet() {
 // Iroda bevételek (anyu írja be: melyik cégtől, mennyit, mikor)
 // =====================================================================
 let irodaHonap = ma().slice(0, 7)
+let irodaCegek = false   // anya privát cég-oldala van-e nyitva
 async function irodaOldal() {
+  const anya = alapSzemely() === 'Anya'   // az adatot az RLS is védi: mindenki csak a sajátját látja
+  if (irodaCegek && anya) return cegekOldal(ctx, () => { irodaCegek = false; rajzol() })
   const h = new Date(irodaHonap + '-15T12:00:00')
   const { data, error } = await sb.from('tetelek').select('*').eq('ceg', 'sajat_ceg').eq('irany', 'be')
     .gte('datum', honapEleje(h)).lte('datum', honapVege(h)).order('datum', { ascending: false }).order('id', { ascending: false })
@@ -654,6 +658,7 @@ async function irodaOldal() {
   const ossz = data.reduce((s, t) => s + Number(t.osszeg), 0)
 
   $('#tartalom').innerHTML = `
+    ${anya ? '<button class="gomb fo" id="cegek-nyit" style="margin-bottom:18px">Cégek befizetései ›</button>' : ''}
     <h2>Iroda bevételek</h2>
     <div class="szuro"><select id="ih">${honapLista().map(x => `<option value="${x}" ${x === irodaHonap ? 'selected' : ''}>${honapNev(x)}</option>`).join('')}</select></div>
     <button class="gomb fo" id="uj-iroda">+ Bevétel beírása</button>
@@ -671,6 +676,7 @@ async function irodaOldal() {
           <div class="jobb zold">+${penz(t.osszeg, t.penznem)}</div>
         </li>`).join('')}</ul>` : '<div class="ures">Ebben a hónapban még nincs beírás</div>'}
     </div>`
+  if (anya) $('#cegek-nyit').onclick = () => { irodaCegek = true; rajzol() }
   $('#ih').onchange = e => { irodaHonap = e.target.value; rajzol() }
   $('#uj-iroda').onclick = () => irodaAblak()
   $('#tartalom').querySelectorAll('li[data-id]').forEach(li => li.onclick = () => irodaAblak(data.find(t => t.id == li.dataset.id)))
