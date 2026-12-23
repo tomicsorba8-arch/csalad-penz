@@ -343,3 +343,5 @@ revoke all on public.iroda_cegek, public.iroda_honapok from anon, authenticated;
 grant select, insert, update, delete on public.iroda_cegek, public.iroda_honapok to authenticated;
 
 commit;
+
+-- fakturázási emlékeztető: lásd faktura.sql (a schema.sql és irodacegek.sql után futtatandó)

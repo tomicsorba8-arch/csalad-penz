@@ -5,7 +5,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { csvBeolvas } from './csv.js'
 import { sajatOldal } from './sajat.js?v=9'
 import { inkasszoKartya, inkasszoMutat } from './inkasszo.js?v=3'
-import { cegekOldal } from './irodacegek.js?v=2'
+import { cegekOldal } from './irodacegek.js?v=3'
 
 const sb = createClient('https://grvpdudomkdqbsourhfs.supabase.co', 'sb_publishable_pnW4EQBYLqQn9OysVCPllQ_zMxNPGhn')
 

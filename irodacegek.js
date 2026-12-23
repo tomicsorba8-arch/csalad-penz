@@ -56,6 +56,9 @@ const STILUS = `<style>
   .ceg-pipa:disabled { opacity: .4; }
   .ceg-elore { width: 100%; margin-top: 6px; }
   .ceg-z { color: #177a3c; }
+  .ceg-fakt { display: inline-block; margin-left: 8px; font-size: 12px; font-weight: 700; color: #177a3c; white-space: nowrap; }
+  .ceg-faktura { margin-bottom: 12px; }
+  .ceg-faktura .gomb { width: 100%; margin-top: 8px; }
   .ceg-p { color: #c01f1f; }
   .ceg-nincs { border-color: var(--line); color: var(--dim); }
   .ceg-osszesito div { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; }
@@ -88,9 +91,11 @@ export async function cegekOldal(ctx, vissza) {
 
   let q = sb.from('iroda_honapok').select('*')
   q = nyitott === null ? q.lte('honap', honap).order('honap', { ascending: false }) : q.eq('ceg_id', nyitott)
-  const [c, h] = await Promise.all([sb.from('iroda_cegek').select('id, nev'), q])
+  let fq = sb.from('iroda_fakturak').select('*')
+  fq = nyitott === null ? fq.eq('honap', honap) : fq.eq('ceg_id', nyitott)
+  const [c, h, f] = await Promise.all([sb.from('iroda_cegek').select('id, nev, fakturazas_datum'), q, fq])
   if (enyem !== kor || hely.firstElementChild !== jel) return   // közben máshova koppintott
-  if (hibas(c.error) || hibas(h.error)) return
+  if (hibas(c.error) || hibas(h.error) || hibas(f.error)) return
 
   const ujra = () => cegekOldal(ctx, vissza)
   const ceg = c.data.find(x => x.id === nyitott)
@@ -116,7 +121,8 @@ export async function cegekOldal(ctx, vissza) {
         .map(r => r.honap).sort()
       const all = helyzet(s, honap, ma)
       const rang = elmaradt.length || all === 'keso' ? 0 : { resz: 1, var: 2, kesz: 3, nincs: 4 }[all]
-      return { ...x, bani: baniban(s), hiany: hianyBani(s), all, elmaradt, rang }
+      const fakt = !!f.data.find(r => r.ceg_id === x.id)?.fakturazva
+      return { ...x, bani: baniban(s), hiany: hianyBani(s), all, elmaradt, rang, fakt }
     }).sort((a, b) => a.rang - b.rang || a.nev.localeCompare(b.nev, 'hu'))
     const ossz = sorok.reduce((n, x) => n + x.bani, 0)
     const hianyzik = sorok.reduce((n, x) => n + x.hiany, 0)
@@ -135,7 +141,7 @@ export async function cegekOldal(ctx, vissza) {
       <div class="kartya ceg-lista" style="margin-top:12px">
         ${sorok.length ? sorok.map(x => `
           <button type="button" class="ceg-sor" data-ceg="${esc(x.id)}">
-            <span class="ceg-nev">${esc(x.nev)}</span>
+            <span class="ceg-nev">${esc(x.nev)}${x.fakt ? '<span class="ceg-fakt">✓ fakturázva</span>' : ''}</span>
             <span class="ceg-jobb">${penz(x.bani / 100)}<br>${JELEK[x.all]}
               ${x.elmaradt.length ? `<span class="ceg-elm">Elmaradás: ${x.elmaradt.map(rovid).join(', ')}</span>` : ''}</span>
           </button>`).join('') : '<div class="ures">Még nincs cég felvéve</div>'}
@@ -156,10 +162,21 @@ export async function cegekOldal(ctx, vissza) {
   const kulcs = `${ceg.id}|${honap}`
   if (vazlat?.kulcs !== kulcs) vazlat = { kulcs, ertek: {} }
   const ertek = (nev, alap) => esc(vazlat.ertek[nev] ?? alap)
+  const fakt = f.data.find(r => r.honap === honap)
+  const nap = ceg.fakturazas_datum ? Number(ceg.fakturazas_datum.slice(8)) : null
+  const fAllapot = fakt?.fakturazva ? '✓ Fakturázva' : fakt?.elkuldve ? 'Email elküldve, még nincs fakturázva' : 'Még nincs fakturázva'
 
   hely.innerHTML = `${STILUS}
     <button type="button" class="halvany ceg-vissza">‹ Cégek</button>
-    <h3 class="ceg-cim">${esc(ceg.nev)}</h3>
+    <h3 class="ceg-cim">${esc(ceg.nev)}${fakt?.fakturazva ? '<span class="ceg-fakt">✓ fakturázva</span>' : ''}</h3>
+    <div class="kartya ceg-faktura">
+      <label for="ceg-fdatum">Mikor kell fakturázni?</label>
+      <input type="date" id="ceg-fdatum" value="${esc(vazlat.ertek.fdatum ?? ceg.fakturazas_datum ?? '')}">
+      <button type="button" class="gomb" id="ceg-fment">Dátum mentése</button>
+      <p class="cimke">${nap ? `Minden hónap ${nap}. napján reggel 8 körül email megy a klarinvest@gmail.com címre.` : 'Ha beállítod, minden hónapban azon a napon email megy a klarinvest@gmail.com címre.'}</p>
+      <p><b>${honapNev(honap)}: ${fAllapot}</b></p>
+      <button type="button" class="gomb" id="ceg-fjel">${fakt?.fakturazva ? 'Mégsincs fakturázva' : 'Bejelölöm: fakturázva'}</button>
+    </div>
     ${valaszto}
     <form class="kartya" id="ceg-urlap" novalidate>
       <div>${JELEK[helyzet(sor, honap, ma)]}</div>
@@ -195,6 +212,24 @@ export async function cegekOldal(ctx, vissza) {
     </div>
     <button type="button" class="gomb" id="ceg-torol">Cég törlése</button>`
   kozos()
+
+  hely.querySelector('#ceg-fdatum').oninput = e => { vazlat.ertek.fdatum = e.target.value }
+  hely.querySelector('#ceg-fment').onclick = async e => {
+    const d = hely.querySelector('#ceg-fdatum').value
+    if (d && d < '2020') { ctx.uzen('Rossz dátum', true); return }
+    e.target.disabled = true
+    const { error } = await sb.from('iroda_cegek').update({ fakturazas_datum: d || null }).eq('id', ceg.id)
+    if (hibas(error)) { e.target.disabled = false; return }
+    delete vazlat.ertek.fdatum
+    ctx.uzen('Mentve ✓'); ujra()
+  }
+  hely.querySelector('#ceg-fjel').onclick = async e => {
+    e.target.disabled = true
+    const { error } = await sb.from('iroda_fakturak').upsert(
+      { ceg_id: ceg.id, honap, fakturazva: fakt?.fakturazva ? null : new Date().toISOString() }, { onConflict: 'ceg_id,honap' })
+    if (hibas(error)) { e.target.disabled = false; return }
+    ctx.uzen('Mentve ✓'); ujra()
+  }
 
   const urlap = hely.querySelector('#ceg-urlap')
   const osszegez = () => {
