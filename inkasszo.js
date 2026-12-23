@@ -1,4 +1,4 @@
-// Inkasszált jegyek: napi Be / Ki táblázat (Jukán vagy Vígh), a végösszeg megy a busz-bevételbe.
+// Inkaszolt jegyek: napi Be / Ki táblázat (Jukán vagy Vígh), a végösszeg megy a busz-bevételbe.
 // A vázlat a böngészőben (localStorage) marad, amíg el nem mentik vagy el nem vetik.
 
 const NEVEK = ['Jukán', 'Vígh']
@@ -109,7 +109,7 @@ export function inkasszoKartya(ctx, hely, mentes) {
 
   hely.innerHTML = `${STILUS}
     <div class="kartya ink-kartya">
-      <h3>Inkasszált jegyek</h3>
+      <h3>Inkaszolt jegyek</h3>
       <div class="ink-fej">
         <label>Ki?</label>
         <div class="valaszto">${NEVEK.map(n => `<button type="button" data-nev="${n}" class="${n === a.nev ? 'aktiv' : ''}">${n}</button>`).join('')}</div>
@@ -200,7 +200,7 @@ export function inkasszoKartya(ctx, hely, mentes) {
   }
 }
 
-export function inkasszoMutat(ctx, t) {
+export function inkasszoMutat(ctx, t, torol) {
   if (!t) return
   const { esc, penz, ablak } = ctx
   let ink = t.inkasszo
@@ -211,7 +211,7 @@ export function inkasszoMutat(ctx, t) {
   const be = ossz('be'), ki = ossz('ki')
 
   ablak(`${STILUS}
-    <h3>Inkasszált jegyek${nev ? ' · ' + esc(nev) : ''}</h3>
+    <h3>Inkaszolt jegyek${nev ? ' · ' + esc(nev) : ''}</h3>
     ${sorok.length ? `<table class="ink-tabla ink-mutat">
       <thead><tr><th>Dátum</th><th>Be</th><th>Ki</th><th>Napi</th></tr></thead>
       <tbody>${sorok.map(s => `<tr>
@@ -219,5 +219,5 @@ export function inkasszoMutat(ctx, t) {
         <td><b>${esc(szamSzoveg(bani(s.be) - bani(s.ki)))}</b></td></tr>`).join('')}</tbody>
       <tfoot><tr><td>Összesen</td><td>${esc(szamSzoveg(be))}</td><td>${esc(szamSzoveg(ki))}</td><td>${esc(szamSzoveg(be - ki))}</td></tr></tfoot>
     </table>` : `<p class="cimke">Ehhez a beíráshoz nincs táblázat. Összeg: <b>${esc(penz(t.osszeg))}</b></p>`}
-    <div class="ablak-gombok"><button class="gomb fo" value="ok">Bezárás</button></div>`, () => { })
+    <div class="ablak-gombok">${torol ? '<button type="button" class="gomb ki" data-torles>Törlés</button>' : ''}<button class="gomb fo" value="ok">Bezárás</button></div>`, (_, gomb) => (gomb === 'torol' ? torol() : undefined))
 }

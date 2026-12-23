@@ -4,7 +4,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { csvBeolvas } from './csv.js'
 import { sajatOldal } from './sajat.js?v=9'
-import { inkasszoKartya, inkasszoMutat } from './inkasszo.js?v=1'
+import { inkasszoKartya, inkasszoMutat } from './inkasszo.js?v=2'
 
 const sb = createClient('https://grvpdudomkdqbsourhfs.supabase.co', 'sb_publishable_pnW4EQBYLqQn9OysVCPllQ_zMxNPGhn')
 
@@ -54,7 +54,7 @@ function biztos(gomb, kerdes = 'Biztos? Koppints újra') {
 
 // balra húzás a tételen → a sor követi az ujjat, előjön a piros Törlés gomb (a törlés naplózva van)
 const NYITVA = -96
-function huzhatoLista(torol = id => sb.rpc('tetel_torles', { p_id: id })) {
+function huzhatoLista(torol = id => sb.rpc('tetel_torles', { p_id: id }), ujra = rajzol) {
   const sorok = [...$('#tartalom').querySelectorAll('li[data-id]')]
   const beallit = (li, x) => { li.style.setProperty('--x', x + 'px'); li.classList.toggle('huzva', x === NYITVA) }
   sorok.forEach(li => {
@@ -100,7 +100,7 @@ function huzhatoLista(torol = id => sb.rpc('tetel_torles', { p_id: id })) {
       // a sor kicsúszik, majd összecsukódik
       li.style.height = li.offsetHeight + 'px'; li.offsetHeight
       li.classList.add('eltunik')
-      setTimeout(rajzol, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 340)
+      setTimeout(ujra, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 340)
     }
   })
 }
@@ -503,7 +503,7 @@ async function buszOldal() {
     <div id="inkasszo"></div>
     <div class="kartya">
       ${data.length ? `<ul class="lista">${data.map(t => `
-        <li${t.inkasszo ? ` data-lap-id="${t.id}" style="cursor:pointer"` : ''}>
+        <li${t.inkasszo ? ` data-id="${t.id}" data-lap-id="${t.id}" style="cursor:pointer"` : ''}>
           <div class="bal">
             <div class="fo-szoveg"><span class="chip">${BUSZ_TIPUSOK[t.tipus] || BUSZ_TIPUSOK.napi}</span> ${esc(profilok[t.sofor]?.nev || '?')}${t.busz ? ' · ' + esc(t.busz) : ''}</div>
             <div class="cimke">${datumSzoveg(t.datum)}${t.megjegyzes ? ' · ' + esc(t.megjegyzes) : ''}${csaladIrta(t) ? ' · beírta: ' + esc(profilok[t.sofor]?.nev || '?') : ''}</div>
@@ -514,7 +514,7 @@ async function buszOldal() {
         </li>`).join('')}</ul>` : '<div class="ures">Ebben a hónapban még nincs beírás</div>'}
     </div>`
   inkasszoKartya(ctx, $('#inkasszo'), sor => buszCsaladMent(sor, alapSzemely() || null))
-  inkasszoKattintas(data)
+  inkasszoKattintas(data, () => true, rajzol)
   $('#bh').onchange = e => { buszHonap = e.target.value; rajzol() }
   $('#uj-busz-bevetel').onclick = () => ablak(`
     <h3>Busz bevétel beírása</h3>
@@ -602,10 +602,18 @@ async function soforNezet() {
 }
 
 // a mentett jegy-táblázatra koppintva megjelenik a részletes táblázat
-function inkasszoKattintas(data) {
+const lapTorles = id => sb.rpc('busz_torles', { p_id: id })   // naplózott törlés
+function inkasszoKattintas(data, torolheti, ujra) {
   $('#tartalom').querySelectorAll('li[data-lap-id]').forEach(li => li.onclick = e => {
-    if (!e.target.closest('button')) inkasszoMutat(ctx, data.find(t => t.id == li.dataset.lapId))
+    if (e.target.closest('button')) return
+    const t = data.find(x => x.id == li.dataset.lapId)
+    inkasszoMutat(ctx, t, torolheti(t) ? async () => {
+      const { error } = await lapTorles(t.id)
+      if (hibas(error)) return false
+      uzen('Törölve'); ujra()
+    } : null)
   })
+  huzhatoLista(lapTorles, ujra)
 }
 
 // =====================================================================
@@ -619,8 +627,8 @@ async function inkasszoNezet() {
     <h2>Beküldött táblázatok</h2>
     <div class="kartya">
       ${data.length ? `<ul class="lista">${data.map(t => `
-        <li data-lap-id="${t.id}" style="cursor:pointer"><div class="bal"><div>${esc(t.busz)} · ${datumSzoveg(t.datum)}</div><div class="cimke">${t.atveve ? '✓ átadva' : 'még nincs átadva'}</div></div>
-          <div class="jobb"><b>${penz(t.osszeg)}</b>${!t.atveve && t.datum === ma() ? `<br><button class="halvany" data-torol="${t.id}">Törlés</button>` : ''}</div></li>`).join('')}</ul>`
+        <li ${t.atveve ? '' : `data-id="${t.id}" `}data-lap-id="${t.id}" style="cursor:pointer"><div class="bal"><div>${esc(t.busz)} · ${datumSzoveg(t.datum)}</div><div class="cimke">${t.atveve ? '✓ átadva' : 'még nincs átadva'}</div></div>
+          <div class="jobb"><b>${penz(t.osszeg)}</b></div></li>`).join('')}</ul>`
       : '<div class="ures">Még nincs beküldött táblázat</div>'}
     </div>`
   inkasszoKartya(ctx, $('#inkasszo'), async sor => {
@@ -629,12 +637,7 @@ async function inkasszoNezet() {
     uzen('Elküldve ✓'); inkasszoNezet()
     return true
   })
-  inkasszoKattintas(data)
-  $('#tartalom').querySelectorAll('[data-torol]').forEach(b => b.onclick = async () => {
-    if (!biztos(b)) return
-    const { error } = await sb.from('busz_bevetel').delete().eq('id', b.dataset.torol)
-    if (!hibas(error)) { uzen('Törölve'); inkasszoNezet() }
-  })
+  inkasszoKattintas(data, t => !t.atveve, inkasszoNezet)
 }
 
 // =====================================================================
@@ -804,7 +807,7 @@ function importElonezet(szoveg, bank, terkep = null) {
 async function tobbOldal() {
   const { data: p } = await sb.from('profilok').select('*').order('letrehozva')
   profilok = Object.fromEntries((p || []).map(x => [x.id, x]))
-  const szerepek = { csalad: 'Család (mindent lát)', sofor: 'Sofőr (csak busz)', inkasszo: 'Inkasszó (csak jegy-táblázat)', var: 'Nincs belépés' }
+  const szerepek = { csalad: 'Család (mindent lát)', sofor: 'Sofőr (csak busz)', inkasszo: 'Inkaszó (csak jegy-táblázat)', var: 'Nincs belépés' }
   const varnak = (p || []).filter(x => x.szerep === 'var').length
   $('#tartalom').innerHTML = `
     <h2>Felhasználók</h2>
@@ -852,6 +855,9 @@ async function toroltekBetolt() {
   const ido = d => new Date(d).toLocaleString('hu-HU', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
   hely.innerHTML = `<ul class="lista">${data.map(x => {
     const t = x.adat || {}
+    if (t.inkasszo) return `<li><div class="bal"><div class="fo-szoveg">${esc(x.torolte_nev || '?')} törölte</div>
+      <div class="cimke">Inkaszolt jegyek – ${esc(t.busz || '')} · ${t.datum ? datumSzoveg(t.datum) : ''} · beírta: ${esc(t.beirta || '?')}${t.fiok_tetel ? '<br>A fiókból is kikerült' : ''}<br>Törölve: ${ido(x.torolve)}</div></div>
+      <div class="jobb" style="text-decoration:line-through">${penz(t.osszeg)}</div></li>`
     const mit = t.forras === 'fiok' ? (t.irany === 'ki' ? 'kivett a fiókból' : 'betett a fiókba') : (t.irany === 'ki' ? 'kiadás' : 'bevétel')
     const kie = t.szemely ? esc(t.szemely) + ' ' : ''
     return `<li><div class="bal"><div class="fo-szoveg">${esc(x.torolte_nev || '?')} törölte</div>
