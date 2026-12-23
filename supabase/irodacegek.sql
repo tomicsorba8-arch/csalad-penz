@@ -23,6 +23,14 @@ create table if not exists public.iroda_honapok (
   primary key (ceg_id, honap)
 );
 
+alter table public.iroda_honapok add column if not exists konyveles_fizetve boolean not null default false;
+alter table public.iroda_honapok add column if not exists egyeb_fizetve boolean not null default false;
+alter table public.iroda_honapok add column if not exists sikerdij_fizetve boolean not null default false;
+alter table public.iroda_honapok add column if not exists implementalas_fizetve boolean not null default false;
+alter table public.iroda_honapok add column if not exists konvencio_fizetve boolean not null default false;
+-- a régi egyetlen „befizette” jelölés átvitele tételenként
+update public.iroda_honapok set konyveles_fizetve = konyveles > 0, egyeb_fizetve = egyeb > 0, sikerdij_fizetve = sikerdij > 0, implementalas_fizetve = implementalas > 0, konvencio_fizetve = konvencio > 0, befizette = false where befizette;
+
 alter table public.iroda_cegek enable row level security;
 alter table public.iroda_honapok enable row level security;
 drop policy if exists iroda_ceg_enyem on public.iroda_cegek;
