@@ -4,6 +4,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { csvBeolvas } from './csv.js'
 import { sajatOldal } from './sajat.js?v=9'
+import { inkasszoKartya, inkasszoMutat } from './inkasszo.js?v=1'
 
 const sb = createClient('https://grvpdudomkdqbsourhfs.supabase.co', 'sb_publishable_pnW4EQBYLqQn9OysVCPllQ_zMxNPGhn')
 
@@ -13,7 +14,7 @@ const CEGEK = { csalad: 'Család', sajat_ceg: 'Iroda', busz: 'Busz cég' }
 const FORRASOK = { fiok: 'Fiók (készpénz)', kartya: 'Kártya', bank: 'Bank' }
 const IMPORT_NAPOK = 14
 const SZEMELYEK = ['Anya', 'Apa', 'Tomi']
-const FIOKOK = ['Tomi', 'Apa', 'Anya', 'Ocsi', 'Sándor']   // mindenkinek saját fiókja van
+const FIOKOK = ['Tomi', 'Apa', 'Anya', 'Ocsi', 'Sándor', 'Zsuzsi']   // mindenkinek saját fiókja van
 
 const $ = s => document.querySelector(s)
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
@@ -195,6 +196,9 @@ async function indul() {
   } else if (en.szerep === 'sofor') {
     $('#lapok').hidden = true
     soforNezet()
+  } else if (en.szerep === 'inkasszo') {
+    $('#lapok').hidden = true
+    inkasszoNezet()
   } else {
     $('#lapok').hidden = true
     $('#tartalom').innerHTML = `<div class="kartya" style="text-align:center;margin-top:40px">
@@ -454,10 +458,24 @@ function tetelAblak(t = null) {
 // Busz (család nézete)
 // =====================================================================
 let buszHonap = ma().slice(0, 7)
-const BUSZ_TIPUSOK = { napi: 'Napi járat', kirandulas: 'Kirándulás', abonament: 'Abonament' }
+const BUSZ_TIPUSOK = { napi: 'Napi járat', kirandulas: 'Kirándulás', abonament: 'Abonament', inkasszo: 'Jegyek' }
 // az átvett busz-pénz a fiókba is bekerül, a Busz cég nevére
 const buszFiokba = (t, szemely) => sb.from('tetelek').insert({ irany: 'be', osszeg: t.osszeg, forras: 'fiok', ceg: 'busz', kategoria: 'busz bevétel',
   datum: t.datum, szemely, megjegyzes: `Busz: ${profilok[t.sofor]?.nev || ''}${t.busz ? ' – ' + t.busz : ''}` })
+
+// a család beírása rögtön a fiókba kerül; true = a busz-sor elmentve (nem szabad újra beküldeni)
+async function buszCsaladMent(sor, szemely) {
+  // előbb 'nincs átvéve': ha a fiókba írás elakad, az Átvettem gombbal pótolható
+  const { data: uj, error } = await sb.from('busz_bevetel').insert({ ...sor, atveve: false }).select('id').single()
+  if (hibas(error)) return false
+  const { error: e2 } = sor.osszeg > 0 ? await buszFiokba({ ...sor, sofor: en.id }, szemely) : {}
+  const { error: e3 } = e2 ? {} : await sb.from('busz_bevetel').update({ atveve: true }).eq('id', uj.id)
+  rajzol()
+  if (e2) uzen('A busz-listába bekerült, de a fiókba nem – nyomd meg az Átvettem gombot. (' + e2.message + ')', true)
+  else if (e3) uzen('A fiókba bekerült, de az átvétel jelölése nem sikerült – ne nyomd meg az Átvettem gombot.', true)
+  else uzen('Mentve, bekerült a fiókba ✓')
+  return true
+}
 
 async function buszOldal() {
   const h = new Date(buszHonap + '-15T12:00:00')
@@ -482,9 +500,10 @@ async function buszOldal() {
     </div>
     <button class="gomb fo" id="uj-busz-bevetel" style="margin-bottom:12px">+ Bevétel beírása</button>
     <p class="cimke">Amit itt beírsz, rögtön bekerül a fiókba is. A sofőr beírásánál nyomd meg az <b>Átvettem</b> gombot, amikor megkaptad a pénzt.</p>
+    <div id="inkasszo"></div>
     <div class="kartya">
       ${data.length ? `<ul class="lista">${data.map(t => `
-        <li>
+        <li${t.inkasszo ? ` data-lap-id="${t.id}" style="cursor:pointer"` : ''}>
           <div class="bal">
             <div class="fo-szoveg"><span class="chip">${BUSZ_TIPUSOK[t.tipus] || BUSZ_TIPUSOK.napi}</span> ${esc(profilok[t.sofor]?.nev || '?')}${t.busz ? ' · ' + esc(t.busz) : ''}</div>
             <div class="cimke">${datumSzoveg(t.datum)}${t.megjegyzes ? ' · ' + esc(t.megjegyzes) : ''}${csaladIrta(t) ? ' · beírta: ' + esc(profilok[t.sofor]?.nev || '?') : ''}</div>
@@ -494,12 +513,14 @@ async function buszOldal() {
           </div>
         </li>`).join('')}</ul>` : '<div class="ures">Ebben a hónapban még nincs beírás</div>'}
     </div>`
+  inkasszoKartya(ctx, $('#inkasszo'), sor => buszCsaladMent(sor, alapSzemely() || null))
+  inkasszoKattintas(data)
   $('#bh').onchange = e => { buszHonap = e.target.value; rajzol() }
   $('#uj-busz-bevetel').onclick = () => ablak(`
     <h3>Busz bevétel beírása</h3>
     <input type="hidden" name="tipus" value="napi">
     <div class="valaszto" data-nev="tipus">
-      ${Object.entries(BUSZ_TIPUSOK).map(([k, n]) => `<button type="button" data-ertek="${k}" class="${k === 'napi' ? 'aktiv' : ''}">${n}</button>`).join('')}
+      ${Object.entries(BUSZ_TIPUSOK).filter(([k]) => k !== 'inkasszo').map(([k, n]) => `<button type="button" data-ertek="${k}" class="${k === 'napi' ? 'aktiv' : ''}">${n}</button>`).join('')}
     </div>
     <label>Összeg (lej)</label>
     <input name="osszeg" class="osszeg-mezo" inputmode="decimal" required autofocus>
@@ -518,16 +539,8 @@ async function buszOldal() {
     if (!(osszeg > 0)) { uzen('Adj meg egy összeget', true); return false }
     const tipus = BUSZ_TIPUSOK[f.get('tipus')] ? f.get('tipus') : 'napi'
     if (!f.get('szemely')) { uzen('Válaszd ki, ki tette be (Anya / Apa / Tomi)', true); return false }
-    const sor = { osszeg, datum: f.get('datum') || ma(), busz: f.get('busz') || '', megjegyzes: f.get('megjegyzes') || '', tipus, atveve: false }
-    // előbb 'nincs átvéve': ha a fiókba írás elakad, az Átvettem gombbal pótolható
-    const { data: uj, error } = await sb.from('busz_bevetel').insert(sor).select('id').single()
-    if (hibas(error)) return false
-    const { error: e2 } = await buszFiokba({ ...sor, sofor: en.id }, f.get('szemely'))
-    const { error: e3 } = e2 ? {} : await sb.from('busz_bevetel').update({ atveve: true }).eq('id', uj.id)
-    rajzol()
-    if (e2) return uzen('A busz-listába bekerült, de a fiókba nem – nyomd meg az Átvettem gombot. (' + e2.message + ')', true)
-    if (e3) return uzen('A fiókba bekerült, de az átvétel jelölése nem sikerült – ne nyomd meg az Átvettem gombot.', true)
-    uzen('Mentve, bekerült a fiókba ✓')
+    const sor = { osszeg, datum: f.get('datum') || ma(), busz: f.get('busz') || '', megjegyzes: f.get('megjegyzes') || '', tipus }
+    return buszCsaladMent(sor, f.get('szemely'))
   })
   $('#tartalom').querySelectorAll('[data-atvesz]').forEach(b => b.onclick = async () => {
     const t = data.find(x => x.id == b.dataset.atvesz)
@@ -585,6 +598,42 @@ async function soforNezet() {
     if (!biztos(b)) return
     const { error } = await sb.from('busz_bevetel').delete().eq('id', b.dataset.torol)
     if (!hibas(error)) { uzen('Törölve'); soforNezet() }
+  })
+}
+
+// a mentett jegy-táblázatra koppintva megjelenik a részletes táblázat
+function inkasszoKattintas(data) {
+  $('#tartalom').querySelectorAll('li[data-lap-id]').forEach(li => li.onclick = e => {
+    if (!e.target.closest('button')) inkasszoMutat(ctx, data.find(t => t.id == li.dataset.lapId))
+  })
+}
+
+// =====================================================================
+// Inkasszó nézet (csak a jegy-táblázat és a saját beküldések)
+// =====================================================================
+async function inkasszoNezet() {
+  const { data, error } = await sb.from('busz_bevetel').select('*').eq('sofor', en.id).order('datum', { ascending: false }).order('id', { ascending: false }).limit(60)
+  if (hibas(error)) return
+  $('#tartalom').innerHTML = `
+    <div id="inkasszo"></div>
+    <h2>Beküldött táblázatok</h2>
+    <div class="kartya">
+      ${data.length ? `<ul class="lista">${data.map(t => `
+        <li data-lap-id="${t.id}" style="cursor:pointer"><div class="bal"><div>${esc(t.busz)} · ${datumSzoveg(t.datum)}</div><div class="cimke">${t.atveve ? '✓ átadva' : 'még nincs átadva'}</div></div>
+          <div class="jobb"><b>${penz(t.osszeg)}</b>${!t.atveve && t.datum === ma() ? `<br><button class="halvany" data-torol="${t.id}">Törlés</button>` : ''}</div></li>`).join('')}</ul>`
+      : '<div class="ures">Még nincs beküldött táblázat</div>'}
+    </div>`
+  inkasszoKartya(ctx, $('#inkasszo'), async sor => {
+    const { error } = await sb.from('busz_bevetel').insert(sor)
+    if (hibas(error)) return false
+    uzen('Elküldve ✓'); inkasszoNezet()
+    return true
+  })
+  inkasszoKattintas(data)
+  $('#tartalom').querySelectorAll('[data-torol]').forEach(b => b.onclick = async () => {
+    if (!biztos(b)) return
+    const { error } = await sb.from('busz_bevetel').delete().eq('id', b.dataset.torol)
+    if (!hibas(error)) { uzen('Törölve'); inkasszoNezet() }
   })
 }
 
@@ -755,7 +804,7 @@ function importElonezet(szoveg, bank, terkep = null) {
 async function tobbOldal() {
   const { data: p } = await sb.from('profilok').select('*').order('letrehozva')
   profilok = Object.fromEntries((p || []).map(x => [x.id, x]))
-  const szerepek = { csalad: 'Család (mindent lát)', sofor: 'Sofőr (csak busz)', var: 'Nincs belépés' }
+  const szerepek = { csalad: 'Család (mindent lát)', sofor: 'Sofőr (csak busz)', inkasszo: 'Inkasszó (csak jegy-táblázat)', var: 'Nincs belépés' }
   const varnak = (p || []).filter(x => x.szerep === 'var').length
   $('#tartalom').innerHTML = `
     <h2>Felhasználók</h2>
