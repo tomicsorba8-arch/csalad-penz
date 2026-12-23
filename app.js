@@ -14,7 +14,7 @@ const CEGEK = { csalad: 'Család', sajat_ceg: 'Iroda', busz: 'Busz cég' }
 const FORRASOK = { fiok: 'Fiók (készpénz)', kartya: 'Kártya', bank: 'Bank' }
 const IMPORT_NAPOK = 14
 const SZEMELYEK = ['Anya', 'Apa', 'Tomi']
-const FIOKOK = ['Tomi', 'Apa', 'Anya', 'Ocsi', 'Sándor', 'Zsuzsi']   // mindenkinek saját fiókja van
+const FIOKOK = ['Tomi', 'Apa', 'Anya', 'Zsuzsi']   // mindenkinek saját fiókja van
 
 const $ = s => document.querySelector(s)
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
@@ -494,7 +494,7 @@ async function buszOldal() {
   $('#tartalom').innerHTML = `
     <div class="szuro"><select id="bh">${honapLista().map(x => `<option value="${x}" ${x === buszHonap ? 'selected' : ''}>${honapNev(x)}</option>`).join('')}</select></div>
     <div class="kartya">
-      <div class="cimke">Busz cég bevétel – a sofőrök és a család beírásai alapján</div>
+      <div class="cimke">Busz cég bevétel – Zsuzsi és a család beírásai alapján</div>
       <div class="nagy">${penz(ossz)}</div>
       <div class="sor" style="margin-top:8px">
         <div>${Object.entries(soforonkent).map(([nev, v]) => `<div class="cimke">${esc(nev)}: <b>${penz(v)}</b></div>`).join('')}</div>
@@ -502,7 +502,7 @@ async function buszOldal() {
       </div>
     </div>
     <button class="gomb fo" id="uj-busz-bevetel" style="margin-bottom:12px">+ Bevétel beírása</button>
-    <p class="cimke">Amit itt beírsz, rögtön bekerül a fiókba is. A sofőr beírásánál nyomd meg az <b>Átvettem</b> gombot, amikor megkaptad a pénzt.</p>
+    <p class="cimke">Amit itt beírsz, rögtön bekerül a fiókba is. Zsuzsi beírásánál nyomd meg az <b>Átvettem</b> gombot, amikor megkaptad a pénzt.</p>
     <div id="inkasszo"></div>
     <div class="kartya">
       ${data.length ? `<ul class="lista">${data.map(t => `
@@ -809,7 +809,7 @@ function importElonezet(szoveg, bank, terkep = null) {
 async function tobbOldal() {
   const { data: p } = await sb.from('profilok').select('*').order('letrehozva')
   profilok = Object.fromEntries((p || []).map(x => [x.id, x]))
-  const szerepek = { csalad: 'Család (mindent lát)', sofor: 'Sofőr (csak busz)', inkasszo: 'Inkaszó (csak jegy-táblázat)', var: 'Nincs belépés' }
+  const szerepek = { csalad: 'Család (mindent lát)', inkasszo: 'Inkaszó (csak jegy-táblázat)', var: 'Nincs belépés' }
   const varnak = (p || []).filter(x => x.szerep === 'var').length
   $('#tartalom').innerHTML = `
     <h2>Felhasználók</h2>
@@ -818,7 +818,7 @@ async function tobbOldal() {
       <li><div class="bal"><div class="fo-szoveg">${esc(x.nev)}${x.id === en.id ? ' (te)' : ''}</div><div class="cimke">${esc(x.email || '')}</div></div>
         <div class="jobb"><select data-szerep="${x.id}" ${x.id === en.id ? 'disabled' : ''} style="padding:6px;font-size:13px">${opciok(szerepek, x.szerep)}</select></div></li>`).join('')}
     </ul></div>
-    <p class="cimke">A sofőrök a saját telefonjukon regisztrálnak ugyanezen a címen, aztán itt állítsd őket <b>Sofőr</b>-re. Ők csak a saját napi bevételüket látják.</p>
+    <p class="cimke">Zsuzsi a saját telefonján regisztrál ugyanezen a címen, aztán itt állítsd <b>Inkaszó</b>-ra. Csak a jegy-táblázatot és a saját beküldéseit látja. A sofőröknek nem kell belépés.</p>
 
     <h2>Törölt tételek</h2>
     <div class="kartya" id="toroltek"><div class="ures">Betöltés…</div></div>
